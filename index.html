@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Juego 3D Aventura</title>
+
+<style>
+body { margin:0; overflow:hidden; background:black; }
+#ui {
+  position:absolute;
+  top:10px;
+  left:10px;
+  color:white;
+  font-family:Arial;
+}
+</style>
+</head>
+
+<body>
+
+<div id="ui">
+Vida: <span id="vida">100</span><br>
+Oro: <span id="oro">0</span><br>
+Nivel: <span id="nivel">1</span><br>
+Poder: <span id="poder">Espada</span>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+<script>
+// ESCENA
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(75, innerWidth/innerHeight, 0.1, 1000);
+const renderer = new THREE.WebGLRenderer();
+renderer.setSize(innerWidth, innerHeight);
+document.body.appendChild(renderer.domElement);
+
+// LUZ
+const light = new THREE.PointLight(0xffffff,1);
+light.position.set(10,10,10);
+scene.add(light);
+
+// JUGADOR
+const player = new THREE.Mesh(
+  new THREE.BoxGeometry(1,1,1),
+  new THREE.MeshStandardMaterial({color:0x00ff00})
+);
+scene.add(player);
+
+// SUELO
+const floor = new THREE.Mesh(
+  new THREE.PlaneGeometry(100,100),
+  new THREE.MeshStandardMaterial({color:0x444444})
+);
+floor.rotation.x = -Math.PI/2;
+scene.add(floor);
+
+// VARIABLES
+let vida = 100;
+let oro = 0;
+let nivel = 1;
+let poder = "Espada";
+
+let monsters = [];
+let bosses = [];
+let bossActual;
+
+// MONSTRUOS
+function crearMonstruo(x,z){
+  const m = new THREE.Mesh(
+    new THREE.BoxGeometry(1,1,1),
+    new THREE.MeshStandardMaterial({color:0xff0000})
+  );
+  m.position.set(x,0.5,z);
+  m.vida = 10;
+  scene.add(m);
+  monsters.push(m);
+}
+
+// CREAR MUCHOS MONSTRUOS
+function generarMonstruos(){
+  monsters.forEach(m => scene.remove(m));
+  monsters = [];
+  for(let i=0;i<5+nivel;i++){
+    crearMonstruo(Math.random()*40-20, Math.random()*40-20);
+  }
+}
+generarMonstruos();
+
+// NPC TIENDA
+const npc = new THREE.Mesh(
+  new THREE.BoxGeometry(1,2,1),
+  new THREE.MeshStandardMaterial({color:0x0000ff})
+);
+npc.position.set(5,1,5);
+scene.add(npc);
+
+// BOSSES (5)
+function crearBoss(nivelBoss){
+  const b = new THREE.Mesh(
+    new THREE.BoxGeometry(2,2,2),
+    new THREE.MeshStandardMaterial({color:0xff00ff})
+  );
+  b.position.set(0,1,-20);
+  b.vida = 50 * nivelBoss;
+  b.nivel = nivelBoss;
+  scene.add(b);
+  return b;
+}
+
+// CREAR LISTA DE BOSSES
+for(let i=1;i<=5;i++){
+  bosses.push(crearBoss(i));
+}
+bossActual = bosses[0];
+
+// CONTROLES
+document.addEventListener("keydown", (e)=>{
+  if(e.key=="w") player.position.z -= 0.7;
+  if(e.key=="s") player.position.z += 0.7;
+  if(e.key=="a") player.position.x -= 0.7;
+  if(e.key=="d") player.position.x += 0.7;
+
+  if(e.key=="1") poder="Espada";
+  if(e.key=="2") poder="Magia";
+
+  if(e.key==" ") atacar();
+});
+
+// ATAQUE
+function atacar(){
+
+  // MONSTRUOS
+  monsters.forEach((m,i)=>{
+    if(player.position.distanceTo(m.position)<2){
+      m.vida -= (poder=="Espada")?10:20;
+      if(m.vida<=0){
+        scene.remove(m);
+        monsters.splice(i,1);
+        oro += 10;
+      }
+    }
+  });
+
+  // BOSS
+  if(player.position.distanceTo(bossActual.position)<3){
+    bossActual.vida -= (poder=="Espada")?10:20;
+
+    if(bossActual.vida<=0){
+      alert("Boss "+bossActual.nivel+" derrotado!");
+      scene.remove(bossActual);
+
+      if(bosses.length>1){
+        bosses.shift();
+        bossActual = bosses[0];
+        nivel++;
+        generarMonstruos();
+      }else{
+        alert("🎉 GANASTE EL JUEGO");
+      }
+    }
+  }
+}
+
+// ACTUALIZAR
+function update(){
+
+  // DAÑO MONSTRUOS
+  monsters.forEach(m=>{
+    if(player.position.distanceTo(m.position)<1){
+      vida -= 0.5;
+    }
+  });
+
+  // TIENDA NPC
+  if(player.position.distanceTo(npc.position)<2){
+    if(oro>=20){
+      vida += 20;
+      oro -= 20;
+    }
+  }
+
+  // MUERTE
+  if(vida<=0){
+    alert("💀 PERDISTE");
+    location.reload();
+  }
+
+  document.getElementById("vida").innerText = Math.floor(vida);
+  document.getElementById("oro").innerText = oro;
+  document.getElementById("nivel").innerText = nivel;
+  document.getElementById("poder").innerText = poder;
+}
+
+// CÁMARA
+camera.position.set(0,6,10);
+
+// LOOP
+function animate(){
+  requestAnimationFrame(animate);
+
+  camera.lookAt(player.position);
+
+  update();
+  renderer.render(scene,camera);
+}
+animate();
+
+</script>
+
+</body>
+</html>
